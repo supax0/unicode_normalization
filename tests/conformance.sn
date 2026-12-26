@@ -1,0 +1,69 @@
+// Every case of the test file of UAX #15: the source, then its NFC, NFD, NFKC and NFKD forms.
+import std.panicking;
+import std.fs.read_file;
+import unicode_normalization;
+
+def is_form(source: &vector u32, form: unicode_normalization_form, expected: &vector u32): bool {
+    match normalize_unicode_scalars(source, form) with
+    | result.err(_) -> { return false; }
+    | result.ok(actual) -> {
+        if (length(actual) != length(*expected)) { return false; };
+        for i in 0..length(actual) { if (actual[i] != (*expected)[i]) { return false; }; }
+        return true;
+    };
+}
+
+// The forms that hold for every line.
+def check(columns: &vector vector u32): unit {
+    for i in 0..5 {
+        let source: &vector u32 = &(*columns)[i];
+        assert(is_form(source, unicode_normalization_form.nfc(), &(*columns)[if (i < 3) { 1 } else { 3 }]));
+        assert(is_form(source, unicode_normalization_form.nfd(), &(*columns)[if (i < 3) { 2 } else { 4 }]));
+        assert(is_form(source, unicode_normalization_form.nfkc(), &(*columns)[3]));
+        assert(is_form(source, unicode_normalization_form.nfkd(), &(*columns)[4]));
+    }
+}
+
+def hex_digit(b: u8): int {
+    if (b >= 48 && b <= 57) { return b as int - 48; };
+    if (b >= 65 && b <= 70) { return b as int - 55; };
+    return -1;
+}
+
+// The number of lines, all of them as the file says.
+def run(file: string): int {
+    let content: string = match read_file(&file) with | result.err(_) -> "" | result.ok(text) -> text;
+    let cases: mutable int = 0;
+    let columns: mutable vector vector u32 = [];
+    let column: mutable vector u32 = [];
+    let code: mutable u32 = 0;
+    let digits: mutable int = 0;
+    let i: mutable int = 0;
+    while (i < length(content)) {
+        // The names of the parts, and the comments.
+        if (content[i] == 64 || content[i] == 35) { while (content[i] != 10) { i := i + 1; } };
+        let b: u8 = content[i];
+        if (hex_digit(b) >= 0) {
+            code := code * 16 + (hex_digit(b) as u32);
+            digits := digits + 1;
+        } else if (digits > 0) {
+            append(column, code);
+            code := 0;
+            digits := 0;
+        };
+        if (b == 59) {
+            append(columns, column);
+            column := [];
+        };
+        if (b == 10 && length(columns) > 0) {
+            check(&columns);
+            cases := cases + 1;
+            columns := [];
+        };
+        i := i + 1;
+    }
+    return cases;
+}
+
+@@test
+def forms(): unit { assert(run("tests/data/NormalizationTest.txt") == 20171); }

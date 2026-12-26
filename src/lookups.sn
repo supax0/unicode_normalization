@@ -1,0 +1,7 @@
+// Properties of one character that normalization reads.
+استورد تطبيع_يونيكود.جداول;
+
+// Canonical_Combining_Class: 0 for a character that starts a sequence.
+عام عرف درجة_دمج_المحرف(المحرف: ط32): ط8 { أرجع قيمة_النطاق(&نطاقات_درجة_الدمج، المحرف، 0) مثل ط8; }
+
+عام مرادف canonical_combining_class = درجة_دمج_المحرف;
